@@ -1,0 +1,67 @@
+plugins {
+    // 26.x 起 MC 不再混淆：没有 yarn / intermediary / mojmap，loom 也不需要 mappings 配置。
+    // 该能力在 loom 1.19 快照线里，插件 id 也换成了 net.fabricmc.fabric-loom。
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://bmclapi2.bangbang93.com/maven/' }
+    mavenCentral()
+}
+
+dependencies {
+    // 26.x 没有 remap 步骤，用 implementation 而不是 modImplementation
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+    withSourcesJar()
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+// 仅开发期自动化验收用（发布 jar 不含，zip 里会被注释掉）
+loom {
+    runs {
+        client {
+            // programArgs '--username', 'YourName'
+            // programArgs '--quickPlayMultiplayer', '127.0.0.1:25565'
+        }
+        server {
+            programArgs '--nogui'
+        }
+    }
+}
+
+jar {
+    from('LICENSE') {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+    manifest {
+        attributes(
+                'Implementation-Title'  : 'capedisplay',
+                'Implementation-Version': project.version,
+                'Implementation-Vendor' : project.property('mod_authors')
+        )
+    }
+}
